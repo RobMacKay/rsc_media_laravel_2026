@@ -75,7 +75,7 @@ class extends Component {
     #[Computed]
     public function allInvoices(): Collection
     {
-        return Invoice::query()->with(['team', 'project'])->latest('issued_on')->get();
+        return Invoice::query()->with(['team', 'project', 'attachments'])->latest('issued_on')->get();
     }
 
     /**
@@ -742,7 +742,18 @@ class extends Component {
 
                 @forelse ($this->invoices as $invoice)
                     <div class="grid grid-cols-[110px_1fr_150px_120px_110px_120px] items-center gap-x-4 gap-y-2 border-b border-line px-[22px] py-4" wire:key="invoice-{{ $invoice->id }}">
-                        <span class="font-mono text-xs text-muted">{{ $invoice->number }}</span>
+                        <span class="flex flex-col items-start gap-1">
+                            <span class="font-mono text-xs text-muted">{{ $invoice->number }}</span>
+                            {{-- A record is the agency's document, not ours, so it offers
+                                 the filed remittance rather than an RSC-branded PDF. --}}
+                            @if (! $invoice->record_only)
+                                <a href="{{ route('admin.invoices.pdf', $invoice) }}" class="font-mono text-[10px] text-brand underline-offset-4 hover:underline">{{ __('download pdf') }}</a>
+                            @else
+                                @foreach ($invoice->attachments as $attachment)
+                                    <a href="{{ route('attachments.download', $attachment) }}" class="font-mono text-[10px] text-brand underline-offset-4 hover:underline">{{ __('remittance') }}</a>
+                                @endforeach
+                            @endif
+                        </span>
                         <span>
                             <span class="block font-display text-[15px] font-bold tracking-[-0.015em]">{{ $invoice->team->name }}</span>
                             <span class="mt-[3px] block text-xs text-muted">{{ $invoice->note }}</span>
