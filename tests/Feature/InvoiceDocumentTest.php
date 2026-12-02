@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\StudioSetting;
 use App\Models\Team;
+use App\Models\User;
 
 test('a client can view their own invoice', function () {
     $team = Team::factory()->create(['name' => 'Braemar Joinery', 'billing_email' => 'accounts@braemarjoinery.co.uk']);
@@ -185,4 +186,30 @@ test('the PDF is always light, whatever theme the client is using', function () 
     expect($html)->not->toContain('var(--rsc-')
         ->and($html)->not->toContain('dark:')
         ->and($html)->toContain('color: #0a2029');
+});
+
+test('the studio can download any client\'s invoice as a PDF from the admin list', function () {
+    $team = Team::factory()->create();
+    Invoice::factory()->for($team)->create(['number' => 'RSC-0321']);
+
+    $admin = User::factory()->admin()->create();
+
+    Livewire\Livewire::actingAs($admin)
+        ->test('pages::admin.invoices')
+        ->assertSee(route('admin.invoices.pdf', 'RSC-0321'));
+
+    $response = $this->actingAs($admin)->get(route('admin.invoices.pdf', 'RSC-0321'));
+
+    $response->assertOk()->assertDownload('RSC-0321.pdf');
+
+    expect($response->getContent())->toStartWith('%PDF');
+});
+
+test('only the studio can use the admin invoice download', function () {
+    $team = Team::factory()->create();
+    Invoice::factory()->for($team)->create(['number' => 'RSC-0321']);
+
+    $this->actingAs(memberOf($team, ClientAccess::Full))
+        ->get(route('admin.invoices.pdf', 'RSC-0321'))
+        ->assertForbidden();
 });
